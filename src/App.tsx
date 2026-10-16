@@ -258,7 +258,7 @@ export function App() {
             <span className="swap">somebody else.</span>
           </h1>
           <p className="lede">
-            Gremlin changes your voice while you talk, then hands it to Discord, Zoom, OBS or any app as a microphone. Twelve voices, live sliders, and a soundboard.
+            Gremlin changes your voice while you talk, then hands it to Discord, Zoom, OBS or any app as a microphone. Sixteen voices, live sliders, and a soundboard.
           </p>
           <button className="big" onClick={start} disabled={starting}>
             {starting ? "Starting…" : "Turn on my microphone"}

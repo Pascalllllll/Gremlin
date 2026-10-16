@@ -3,3 +3,6 @@ dist
 release
 *.log
 previews
+
+# Private run notes, kept on this machine
+LOCAL.md

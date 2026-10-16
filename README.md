@@ -2,6 +2,8 @@
 
 A voice changer for Discord, Zoom, OBS or any app, on Windows, macOS and Linux. Built for pranking your friends.
 
+![Gremlin with the Demon voice picked: sixteen voice pads, the soundboard, a live waveform, and the Tweak sliders showing pitch at -11 semitones](docs/screenshot.webp)
+
 - **16 voices**: Woman, Man, Kid and Old man that sound like real people, plus Chipmunk, Giant, Robot, Alien, Demon, Ghost, Walkie-talkie, Underwater, Cave, Wobbly, Megaphone and Normal.
 - **Live sliders**: pitch and **size** (how big the person sounds, separately from how high), wobble, robot, crunch, retro, radio, muffle, tone, echo, room and volume. **Reset to default** puts everything back in one press; double-click a single slider to reset just that one.
 - **Save your own voices** as extra pads.
