@@ -15,19 +15,30 @@ export function Scope({ engine, active }: { engine: Engine | null; active: boole
     let raf = 0;
     const buf = new Float32Array(engine.outMeter.fftSize);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let color = "";
+    let frames = 0;
     const draw = () => {
+      // The window keeps running behind Discord (backgroundThrottling is off for the audio),
+      // so stop drawing while nobody can see it.
+      if (document.hidden) {
+        raf = window.setTimeout(draw, 250);
+        return;
+      }
       const c = canvas.current;
       if (c) {
         const dpr = window.devicePixelRatio || 1;
-        const w = c.clientWidth * dpr;
-        const h = c.clientHeight * dpr;
+        // Rounded: a canvas size is whole pixels, and a fractional one never matches, which
+        // reset the canvas every frame on scaled displays.
+        const w = Math.round(c.clientWidth * dpr);
+        const h = Math.round(c.clientHeight * dpr);
         if (c.width !== w) c.width = w;
         if (c.height !== h) c.height = h;
         const g = c.getContext("2d")!;
         g.clearRect(0, 0, w, h);
         engine.outMeter.getFloatTimeDomainData(buf);
-        const css = getComputedStyle(c);
-        g.strokeStyle = css.getPropertyValue("--line-color").trim() || "#c4f04a";
+        // The theme color only changes on a theme switch; reading styles every frame forced a recalc.
+        if (frames++ % 30 === 0) color = getComputedStyle(c).getPropertyValue("--line-color").trim();
+        g.strokeStyle = color || "#c4f04a";
         g.lineWidth = 2.5 * dpr;
         g.lineJoin = "round";
         g.beginPath();

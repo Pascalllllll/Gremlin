@@ -147,9 +147,13 @@ export class Engine {
   }
 
   /** Root-mean-square level of a meter, 0..1, scaled so normal speech sits around the middle. */
+  // Read twice a frame by the meters, so each analyser keeps one buffer instead of a new one per read.
+  private levelBufs = new WeakMap<AnalyserNode, Float32Array<ArrayBuffer>>();
+
   level(which: "in" | "out"): number {
     const a = which === "in" ? this.inMeter : this.outMeter;
-    const buf = new Float32Array(a.fftSize);
+    let buf = this.levelBufs.get(a);
+    if (!buf || buf.length !== a.fftSize) this.levelBufs.set(a, (buf = new Float32Array(a.fftSize)));
     a.getFloatTimeDomainData(buf);
     let sum = 0;
     for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
