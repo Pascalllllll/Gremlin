@@ -2,10 +2,10 @@
 
 A voice changer for Discord, Zoom, OBS or any app, on Windows, macOS and Linux. Built for pranking your friends.
 
-![Gremlin with the Demon voice picked: sixteen voice pads, the soundboard, a live waveform, and the Tweak sliders showing pitch at -11 semitones](docs/screenshot.webp)
+![Gremlin with the Demon voice picked, showing the voice pads, soundboard, live waveform and Tweak sliders with pitch at -11 semitones](docs/screenshot.webp)
 
-- **16 voices**: Woman, Man, Kid and Old man that sound like real people, plus Chipmunk, Giant, Robot, Alien, Demon, Ghost, Walkie-talkie, Underwater, Cave, Wobbly, Megaphone and Normal.
-- **Live sliders**: pitch and **size** (how big the person sounds, separately from how high), wobble, robot, crunch, retro, radio, muffle, tone, echo, room and volume. **Reset to default** puts everything back in one press; double-click a single slider to reset just that one.
+- **17 voices** include Huss Huss Huss, the “In this town” narrator, alongside Woman, Man, Kid, Old man, Chipmunk, Giant, Robot, Alien, Demon, Ghost, Walkie-talkie, Underwater, Cave, Wobbly, Megaphone and Normal.
+- **Live sliders** control pitch, **size** (how big the person sounds, separately from how high), monotone, wobble, robot, crunch, retro, radio, muffle, tone, echo, room and volume. **Reset to default** puts everything back in one press. Double-click a single slider to reset just that one.
 - **Save your own voices** as extra pads.
 - **Hotkeys in any app**: Ctrl+Alt+1 to 9 switch voices while Discord has focus, Ctrl+Alt+0 is the panic button back to normal, and Ctrl+Alt+G turns the changer off and on.
 - **Soundboard**: air horn, boing, ba-dum-tss, sad trombone, record scratch, crickets, whoopee cushion and applause. All synthesized, so there are no clips to license.
@@ -34,6 +34,7 @@ mic → [RNNoise] → voice core (AudioWorklet) → crunch → radio → muffle 
 - **Pitch and size** use TD-PSOLA, the classic technique for speech. A YIN pitch tracker reads your voice about 190 times a second. Grains are cut exactly one voice cycle apart, lined up with the previous cycle, and re-spaced for the new pitch. Each grain keeps your throat's resonances (formants), so a lower voice sounds like a bigger person, not a slowed-down tape. "Size" resamples each grain to move the formants on their own. Breath and "s" sounds have no pitch, so they keep their spacing.
 - Every estimate from the pitch tracker was right on four test voices (high female, low female, male, deep male; median error 1.7 to 6.9 cents). This needed one fix: a resonance on the 3rd harmonic creates a false dip at 2/3 of the period, so a much deeper dip just beyond the first one wins.
 - Size moves the formants by the amount asked (+4 → ×1.265, target ×1.26). Pitch alone leaves them at ×1.000; the previous delay-line shifter dragged them along (×1.64 at +9), which is the "chipmunk on everything" sound.
+- **Huss Huss Huss** uses **Monotone** at 60% to pull voiced syllables toward 175 Hz while leaving some inflection. Speak the “huss” breaths yourself to set their rhythm. Lower Monotone for more expression or raise it for a flatter delivery.
 - Latency is a fixed 50 ms, so the voice never jumps when you change settings.
 - **Robot** is ring modulation, and **Retro** is bit and sample-rate reduction.
 - The AudioContext renders directly to the virtual device (`AudioContext.setSinkId`). An earlier build went through an `<audio>` element, and Chrome's drift-correcting resampler there pushed the pitch 40 to 100 cents sharp under load. Measured through the real virtual mic, Chipmunk (+9 st) on a 220 Hz tone now comes out at 370.0 Hz, against a target of 369.9 Hz.

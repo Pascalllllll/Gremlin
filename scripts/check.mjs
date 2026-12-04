@@ -19,13 +19,16 @@ const results = await page.evaluate(async () => {
   const SR = 48000;
   const out = [];
   const ok = (name, pass, detail = "") => out.push({ name, pass, detail });
+  const { PRESETS, resolve, DEFAULTS, sameParams } = await import("/src/audio/presets.ts");
+  const { Chain } = await import("/src/audio/chain.ts");
 
   // YIN (de Cheveigné & Kawahara, 2002) over 4096 samples from the steady middle of a buffer:
   // cumulative-mean-normalised difference, first dip under 0.1, then parabolic interpolation.
-  const pitchOf = (x, thr = 0.1) => {
+  const pitchOf = (x, thr = 0.1, seconds = 0.5) => {
     const W = 2048;
     const MAX = 1000;
-    const a = x.subarray(SR * 0.5, SR * 0.5 + W + MAX);
+    const start = Math.round(SR * seconds);
+    const a = x.subarray(start, start + W + MAX);
     const d = new Float32Array(MAX);
     let running = 0;
     d[0] = 1;
@@ -101,9 +104,35 @@ const results = await page.evaluate(async () => {
     ok(`pitch ${semis > 0 ? "+" : ""}${semis} st: steady loudness on a vowel, no warble`, sw < 1.6, `loudest/quietest 25 ms = ${sw.toFixed(2)}×`);
   }
 
+  for (const [f0, monotone, pitch] of [[110, 1, 0], [260, 0.6, 2]]) {
+    const expected = f0 * (175 / f0) ** monotone * 2 ** (pitch / 12);
+    const heard = pitchOf(await renderVowel({ monotone, pitch }, f0));
+    ok(`monotone ${monotone * 100}% on a ${f0} Hz vowel with pitch ${pitch} st`, Math.abs(cents(heard, expected)) < 25, `${heard.toFixed(1)} Hz, expected ${expected.toFixed(1)} Hz`);
+  }
+
+  // The opening narration sits near 175 Hz but still rises and falls on stressed words.
+  const narrator = PRESETS.find((p) => p.id === "huss-huss-huss");
+  for (const f0 of [110, 300]) {
+    const ctx = new OfflineAudioContext(1, SR * 2, SR);
+    await ctx.audioWorklet.addModule("/src/audio/voice.worklet.js");
+    const voice = new OscillatorNode(ctx, { type: "sawtooth", frequency: f0 });
+    voice.frequency.setValueAtTime(f0 * 2 ** (-2 / 12), 1.2);
+    voice.frequency.setValueAtTime(f0 * 2 ** (2 / 12), 1.5);
+    const chain = new Chain(ctx);
+    chain.apply(resolve(narrator.params), true);
+    voice.connect(new GainNode(ctx, { gain: 0.25 })).connect(chain.input);
+    chain.output.connect(ctx.destination);
+    voice.start();
+    const samples = (await ctx.startRendering()).getChannelData(0);
+    const center = pitchOf(samples);
+    const rise = cents(pitchOf(samples, 0.15, 1.7), pitchOf(samples, 0.15, 1.4)) / 100;
+    ok(`Huss Huss Huss centers a ${f0} Hz voice`, Math.abs(cents(center, 175)) < 65, `${center.toFixed(1)} Hz`);
+    ok(`Huss Huss Huss keeps the stress in a ${f0} Hz phrase`, rise > 2.5 && rise < 4.5, `${rise.toFixed(1)} st from a 4 st rise`);
+  }
+
   // Real time means 1 s of audio in well under 1 s. Worst case: every effect in the core at once.
   const t0 = performance.now();
-  await render({ pitch: -12, wobble: 1, robot: 1, crush: 0.5 }, 220, 10);
+  await render({ pitch: -12, monotone: 1, wobble: 1, robot: 1, crush: 0.5 }, 220, 10);
   const ms = performance.now() - t0;
   ok("10 s of the heaviest settings renders 10× faster than real time", ms < 1000, `${ms.toFixed(0)} ms, ${(10000 / ms).toFixed(0)}× real time`);
 
@@ -170,6 +199,18 @@ const results = await page.evaluate(async () => {
     const out = (await ctx.startRendering()).getChannelData(0);
     await new Promise((res) => setTimeout(res, 200));
     return out;
+  }
+  {
+    let seed = 1;
+    const breath = new Float32Array(SR);
+    for (let i = 0; i < breath.length; i++) {
+      seed = (seed * 16807) % 2147483647;
+      breath[i] = 2 * (seed / 2147483647) - 1;
+    }
+    const hiss = { buf: breath, formants: [[3500, 0.7]] };
+    const original = await through(hiss, { formant: -1.5 });
+    const corrected = await through(hiss, { formant: -1.5, monotone: 1 });
+    ok("monotone preserves unvoiced breaths", original.some((v) => Math.abs(v) > 0.05) && corrected.every((v, i) => Math.abs(v - original[i]) < 1e-6));
   }
   const VOICES = [
     ["high female (290-360 Hz)", 290, 360, [[800, 8], [1400, 10], [2800, 12]]],
@@ -250,7 +291,6 @@ const results = await page.evaluate(async () => {
     ok(`sound "${s.name}" plays`, peak > 0.05 && peak <= 1.2, `peak ${peak.toFixed(2)}, rms ${Math.sqrt(sum / x.length).toFixed(3)}`);
   }
 
-  const { PRESETS, resolve, DEFAULTS, sameParams } = await import("/src/audio/presets.ts");
   ok("Normal preset equals the defaults (reset target)", sameParams(resolve(PRESETS[0].params), DEFAULTS));
   const keys = PRESETS.filter((p) => p.key).map((p) => p.key);
   ok("hotkeys 0-9 are unique", new Set(keys).size === keys.length && keys.length === 10, keys.join(""));

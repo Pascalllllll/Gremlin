@@ -342,7 +342,7 @@ kbd {
   border-radius: var(--r);
   background: var(--surface);
   text-align: left;
-  transition: transform 140ms var(--ease), border-bottom-width 140ms var(--ease), background 160ms, border-color 160ms;
+  transition: transform 140ms var(--ease), background 160ms, border-color 160ms;
 }
 .pad:hover {
   background: var(--surface-2);
@@ -424,7 +424,7 @@ kbd {
   border-radius: 999px;
   background: var(--surface);
   font-weight: 700;
-  transition: transform 120ms var(--ease), border-bottom-width 120ms var(--ease), background 140ms;
+  transition: transform 120ms var(--ease), background 140ms;
 }
 .sound:hover {
   background: var(--surface-2);
@@ -729,7 +729,7 @@ kbd {
   border-radius: var(--r-s);
   background: var(--surface-2);
   font-weight: 700;
-  transition: transform 120ms var(--ease), border-bottom-width 120ms var(--ease);
+  transition: transform 120ms var(--ease);
 }
 .test:active:not(:disabled) {
   transform: translateY(3px);

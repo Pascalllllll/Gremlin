@@ -2,7 +2,7 @@ import { DEFAULTS, type Params } from "./presets";
 
 /*
   The voice itself, independent of where sound comes from or goes:
-  input → voice core (pitch, formant, wobble, robot, retro) → crunch → radio → muffle → tone
+  input → voice core (pitch, formant, monotone, wobble, robot, retro) → crunch → radio → muffle → tone
         → dry + echo + room → bus → limiter → volume → output
   The live engine feeds it a microphone; the offline lab feeds it recordings.
 */
@@ -76,6 +76,8 @@ export class Chain {
     const vp = this.voice.parameters as unknown as Map<string, AudioParam>;
     set(vp.get("pitch")!, p.pitch);
     set(vp.get("formant")!, p.formant);
+    set(vp.get("pitchCenter")!, p.pitchCenter);
+    set(vp.get("monotone")!, p.monotone);
     set(vp.get("wobble")!, p.wobble);
     set(vp.get("robot")!, p.robot);
     set(vp.get("crush")!, p.crush);

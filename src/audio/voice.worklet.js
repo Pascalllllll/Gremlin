@@ -24,12 +24,15 @@ const R_MAX = 1440; // furthest a grain reads from its mark, input samples (30 m
 const H_MAX = 960; // widest a grain spreads around its mark, output samples (20 ms)
 const LATENCY = R_MAX + H_MAX;
 const UNVOICED_T = 480;
+const MONOTONE_HZ = 175;
 
 class Voice extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
       { name: "pitch", defaultValue: 0, minValue: -24, maxValue: 24, automationRate: "k-rate" }, // semitones
       { name: "formant", defaultValue: 0, minValue: -12, maxValue: 12, automationRate: "k-rate" }, // semitones
+      { name: "pitchCenter", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
+      { name: "monotone", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
       { name: "wobble", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
       { name: "robot", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
       { name: "crush", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
@@ -57,6 +60,9 @@ class Voice extends AudioWorkletProcessor {
     this.centre = ((YW + this.tauMax) / 2) * DEC;
     this.prevT = 0;
     this.prevAt = -1e9;
+    this.registerShift = 0; // semitones from the speaker's average pitch to the narrator's
+    this.voicedHops = 0;
+    this.registerHops = Math.round((2 * sampleRate) / HOP);
 
     // Analysis marks.
     this.markPos = new Float64Array(512);
@@ -140,6 +146,12 @@ class Voice extends AudioWorkletProcessor {
           const cands = [period, period * 2, period / 2];
           period = cands.reduce((a, b) => (Math.abs(Math.log2(b / this.prevT)) < Math.abs(Math.log2(a / this.prevT)) ? b : a));
         }
+        // Learn the register from voiced frames only. Start fresh after a long pause so a
+        // new speaker gets the right register on their first phrase.
+        if (this.w - this.prevAt > 2 * sampleRate) this.voicedHops = 0;
+        this.voicedHops = Math.min(this.voicedHops + 1, this.registerHops);
+        const shiftToCenter = 12 * Math.log2((MONOTONE_HZ * period) / sampleRate);
+        this.registerShift += (shiftToCenter - this.registerShift) / this.voicedHops;
         this.prevT = period;
         this.prevAt = this.w;
       }
@@ -199,18 +211,22 @@ class Voice extends AudioWorkletProcessor {
     return i & 511;
   }
 
-  synthesize(limit, semis, formant, wobble) {
+  synthesize(limit, semis, formant, pitchCenter, monotone, wobble) {
     const x = this.x;
     const acc = this.acc;
     const ws = this.wsum;
     const targetPhi = Math.pow(2, formant / 12);
+    const centerShift = pitchCenter * this.registerShift;
     while (this.nextSyn <= limit) {
       const m = this.nearestMark(this.nextSyn);
       if (m < 0) break;
       const Ta = this.markT[m];
       const voiced = this.markVoiced[m] === 1;
       const vib = wobble * 1.4 * Math.sin(this.wobblePhase);
-      const target = Math.pow(2, (semis + vib) / 12);
+      // Transpose the phrase together, then flatten individual notes only as requested.
+      const noteShift = monotone > 0 && voiced ? 12 * Math.log2((MONOTONE_HZ * Ta) / sampleRate) : 0;
+      const correction = voiced ? centerShift + monotone * (noteShift - centerShift) : 0;
+      const target = Math.pow(2, (semis + correction + vib) / 12);
       // Glide toward new settings over a few grains instead of jumping.
       this.ratio += (target - this.ratio) * 0.35;
       this.phi += (targetPhi - this.phi) * 0.35;
@@ -249,10 +265,12 @@ class Voice extends AudioWorkletProcessor {
 
     const semis = params.pitch[0];
     const formant = params.formant[0];
+    const pitchCenter = params.pitchCenter[0];
+    const monotone = params.monotone[0];
     const wobble = params.wobble[0];
     const robot = params.robot[0];
     const crush = params.crush[0];
-    const active = Math.abs(semis) > 0.01 || Math.abs(formant) > 0.01 || wobble > 0.001;
+    const active = Math.abs(semis) > 0.01 || Math.abs(formant) > 0.01 || pitchCenter > 0.001 || monotone > 0.001 || wobble > 0.001;
 
     // 1. Take in the block: raw ring, plus the decimated copy for pitch tracking.
     const x = this.x;
@@ -283,7 +301,7 @@ class Voice extends AudioWorkletProcessor {
       }
       this.placeMarks(limit);
       if (this.nextSyn < this.w - LATENCY - n) this.nextSyn = this.w - LATENCY;
-      this.synthesize(limit, semis, formant, wobble);
+      this.synthesize(limit, semis, formant, pitchCenter, monotone, wobble);
     }
 
     // 3. Read out finished samples, LATENCY behind the input, crossfading with the dry voice.

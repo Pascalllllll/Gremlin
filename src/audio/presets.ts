@@ -1,6 +1,8 @@
 export type Params = {
   pitch: number; // semitones, -12..12
   formant: number; // "voice size" in semitones: + smaller throat, - bigger
+  pitchCenter: number; // 0..1, shifts the speaker's average pitch toward 175 Hz
+  monotone: number; // 0..1, pulls voiced pitch toward 175 Hz
   wobble: number; // 0..1
   robot: number;
   crush: number;
@@ -13,7 +15,7 @@ export type Params = {
   volume: number; // 0..2
 };
 
-export const DEFAULTS: Params = { pitch: 0, formant: 0, wobble: 0, robot: 0, crush: 0, crunch: 0, radio: 0, muffle: 0, tone: 0, echo: 0, room: 0, volume: 1 };
+export const DEFAULTS: Params = { pitch: 0, formant: 0, pitchCenter: 0, monotone: 0, wobble: 0, robot: 0, crush: 0, crunch: 0, radio: 0, muffle: 0, tone: 0, echo: 0, room: 0, volume: 1 };
 
 export type Preset = { id: string; name: string; line: string; key?: string; params: Partial<Params> };
 
@@ -37,6 +39,12 @@ export const PRESETS: Preset[] = [
   { id: "cave", name: "Cave", line: "Big room, long echo", params: { echo: 0.55, room: 0.7 } },
   { id: "drunk", name: "Wobbly", line: "Pitch that won't sit still", params: { wobble: 1, pitch: -1.5 } },
   { id: "megaphone", name: "Megaphone", line: "Loud, harsh, outdoors", params: { radio: 0.7, crunch: 0.65, room: 0.12, tone: 0.3 } },
+  {
+    id: "huss-huss-huss",
+    name: "Huss Huss Huss",
+    line: "The “In this town” narrator",
+    params: { formant: -1.5, pitchCenter: 1, monotone: 0.18, radio: 0.2, tone: 0.14, volume: 0.85 },
+  },
 ];
 
 export function resolve(p: Partial<Params>): Params {
@@ -46,6 +54,8 @@ export function resolve(p: Partial<Params>): Params {
 export const SLIDERS: { key: keyof Params; label: string; min: number; max: number; step: number; format(v: number): string }[] = [
   { key: "pitch", label: "Pitch", min: -12, max: 12, step: 0.5, format: (v) => (v === 0 ? "0" : `${v > 0 ? "+" : "−"}${Math.abs(v)} st`) },
   { key: "formant", label: "Size", min: -8, max: 8, step: 0.5, format: (v) => (v === 0 ? "as is" : v > 0 ? `smaller ${v}` : `bigger ${-v}`) },
+  { key: "pitchCenter", label: "Center pitch", min: 0, max: 1, step: 0.01, format: pct },
+  { key: "monotone", label: "Monotone", min: 0, max: 1, step: 0.01, format: pct },
   { key: "wobble", label: "Wobble", min: 0, max: 1, step: 0.01, format: pct },
   { key: "robot", label: "Robot", min: 0, max: 1, step: 0.01, format: pct },
   { key: "crunch", label: "Crunch", min: 0, max: 1, step: 0.01, format: pct },
